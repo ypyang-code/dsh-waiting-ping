@@ -1,0 +1,70 @@
+name: publish
+
+# 发布走两条路，自动选：
+#   1. 仓库里配了 NPM_TOKEN（granular token，勾了 bypass 2FA）→ 用它直接发。
+#      npm 会在 2027-02-28 之后禁止这类"代发"，到时候切到下面第二条。
+#   2. 没配 token → 用 OIDC trusted publishing（免 token、带 provenance）。
+#      前提是 npm 上这个包已经存在，并且配好了 Trusted Publisher。
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 只打包不发布（dry run）
+        type: boolean
+        default: false
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      # 老版 npm 不认 OIDC，先升级
+      - name: Upgrade npm
+        run: npm install -g npm@latest
+
+      - name: Test
+        run: npm test
+
+      - name: Choose auth mode
+        id: auth
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -n "$NPM_TOKEN" ]; then
+            echo "mode=token" >> "$GITHUB_OUTPUT"
+          else
+            echo "mode=oidc" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Publish with token
+        if: steps.auth.outputs.mode == 'token'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            npm publish --access public --dry-run
+          else
+            npm publish --access public
+          fi
+
+      - name: Publish with trusted publishing
+        if: steps.auth.outputs.mode == 'oidc'
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            npm publish --access public --dry-run
+          else
+            npm publish --access public --provenance
+          fi
