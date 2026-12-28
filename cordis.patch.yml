@@ -1,0 +1,5 @@
+# dsh-waiting-ping — bundle patch.
+# 把插件插进 profile 的配置树；id 与 package.json 的 name 一致，避免重装后出现两份。
+- insert:
+    - id: dsh-waiting-ping
+      name: dsh-waiting-ping
