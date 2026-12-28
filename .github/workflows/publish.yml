@@ -68,3 +68,23 @@ jobs:
           else
             npm publish --access public --provenance
           fi
+
+      # 绿色必须等于"真的发出去了"：发布后回查 registry，查不到就判失败。
+      # 上一次这里给过假绿（dry run / 旧提交），白等了一轮。
+      - name: Verify on registry
+        if: ${{ !inputs.dry_run }}
+        run: |
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          echo "verifying $name@$version"
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$name/-/$name-$version.tgz")
+            echo "attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then
+              echo "PUBLISHED $name@$version -> https://www.npmjs.com/package/$name"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::registry 上查不到 $name@$version，这次发布没有真正生效"
+          exit 1
