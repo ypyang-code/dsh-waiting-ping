@@ -24,17 +24,20 @@ DSH 在后台跑长任务时，多个会话轮流停在同一处：**等你点�
 
 ### 安装
 
+从 npm 安装（推荐，一条命令、可升级）：
+
 ```bash
 dsh plugin install dsh-waiting-ping
 ```
 
-或从本地目录安装：
+或从 GitHub 克隆后本地安装：
 
 ```bash
+git clone https://github.com/ypyang-code/dsh-waiting-ping
 dsh plugin install ./dsh-waiting-ping
 ```
 
-安装后在 **设置 → 通用 → 通知 → 桌面提醒** 里调整开关。
+安装后在 **设置 → 通用 → 通知 → 桌面提醒** 里调整开关。版本记录见 [CHANGELOG.md](./CHANGELOG.md)，问题反馈见 [Issues](https://github.com/ypyang-code/dsh-waiting-ping/issues)。
 
 ### 特性
 
