@@ -1,64 +1,66 @@
-{
-  "name": "dsh-waiting-ping",
-  "version": "0.2.1",
-  "description": "Desktop reminders for DeepSeek Harness on Windows: a native banner when it needs your approval, a question, or a finished turn.",
-  "keywords": [
-    "dsh-plugin",
-    "dsh",
-    "deepseek-harness",
-    "notifications",
-    "toast",
-    "windows"
-  ],
-  "license": "MIT",
-  "author": "ypyang-code",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/ypyang-code/dsh-waiting-ping.git"
-  },
-  "homepage": "https://github.com/ypyang-code/dsh-waiting-ping#readme",
-  "bugs": {
-    "url": "https://github.com/ypyang-code/dsh-waiting-ping/issues"
-  },
-  "type": "module",
-  "main": "index.js",
-  "exports": {
-    ".": "./index.js",
-    "./client": "./client.js",
-    "./icon": "./icon.svg",
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "index.js",
-    "client.js",
-    "lib",
-    "scripts",
-    "docs",
-    "icon.svg",
-    "cordis.patch.yml",
-    "README.md",
-    "CHANGELOG.md",
-    "LICENSE"
-  ],
-  "dsh": {
-    "bundle": {
-      "patch": "./cordis.patch.yml"
-    },
-    "client": {
-      "platform": "web",
-      "immediately": true,
-      "inject": [
-        "@deepseek-ai/dsh-client-ui-session",
-        "@deepseek-ai/dsh-client-ui-session-status",
-        "@deepseek-ai/dsh-client-ui-settings"
-      ]
-    }
-  },
-  "engines": {
-    "dsh": ">=0.3.0-rc.5 <0.4.0",
-    "node": ">=20"
-  },
-  "scripts": {
-    "test": "node test/config.test.mjs && node test/notify.test.mjs && node test/plugin.test.mjs && node test/focus.test.mjs"
-  }
+﻿{
+    "name":  "dsh-waiting-ping",
+    "version":  "0.2.1",
+    "description":  "Desktop reminders for DeepSeek Harness on Windows: a native banner when it needs your approval, a question, or a finished turn.",
+    "keywords":  [
+                     "dsh-plugin",
+                     "dsh",
+                     "deepseek-harness",
+                     "notifications",
+                     "toast",
+                     "windows"
+                 ],
+    "license":  "MIT",
+    "author":  "ypyang-code",
+    "repository":  {
+                       "type":  "git",
+                       "url":  "git+https://github.com/ypyang-code/dsh-waiting-ping.git"
+                   },
+    "homepage":  "https://github.com/ypyang-code/dsh-waiting-ping#readme",
+    "bugs":  {
+                 "url":  "https://github.com/ypyang-code/dsh-waiting-ping/issues"
+             },
+    "type":  "module",
+    "main":  "index.js",
+    "exports":  {
+                    ".":  "./index.js",
+                    "./client":  "./client.js",
+                    "./icon":  "./icon.svg",
+                    "./package.json":  "./package.json"
+                },
+    "files":  [
+                  "index.js",
+                  "client.js",
+                  "lib",
+                  "scripts",
+                  "docs",
+                  "icon.svg",
+                  "cordis.patch.yml",
+                  "README.md",
+                  "CHANGELOG.md",
+                  "LICENSE"
+              ],
+    "dsh":  {
+                "bundle":  {
+                               "patch":  "./cordis.patch.yml"
+                           },
+                "client":  {
+                               "platform":  "web",
+                               "immediately":  true,
+                               "inject":  [
+                                              "@deepseek-ai/dsh-client-ui-session",
+                                              "@deepseek-ai/dsh-client-ui-session-status",
+                                              "@deepseek-ai/dsh-client-ui-settings"
+                                          ]
+                           }
+            },
+    "engines":  {
+                    "dsh":  "\u003e=0.3.0-rc.5 \u003c0.4.0",
+                    "node":  "\u003e=20"
+                },
+    "scripts":  {
+                    "test":  "node test/config.test.mjs \u0026\u0026 node test/notify.test.mjs \u0026\u0026 node test/plugin.test.mjs \u0026\u0026 node test/focus.test.mjs",
+                    "test:linux":  "node scripts/test-linux.mjs"
+                }
 }
+
