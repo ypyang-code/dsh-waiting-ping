@@ -2,6 +2,13 @@
 
 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号用 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [0.2.2] - 2026-12-28
+
+### Fixed
+
+- **0.2.1 装上就失败**：`package.json` 被 Windows PowerShell 5.1 的 `Set-Content -Encoding utf8` 写入了 UTF-8 BOM，DSH 安装校验 `JSON.parse` 直接报 `Unexpected token '﻿'`，整次安装被回滚。已重写为无 BOM。
+- 新增 `scripts/check-layout.mjs` 并挂进 `npm test`：检查 BOM、JSON 可解析、必需文件齐全、CHANGELOG 里有当前版本条目。这类"发出去才发现"的问题以后在 CI 就红。
+
 ## [0.2.1] - 2026-12-28
 
 ### Fixed
