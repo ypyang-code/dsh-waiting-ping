@@ -2,6 +2,13 @@
 
 遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号用 [SemVer](https://semver.org/lang/zh-CN/)。
 
+## [Unreleased]
+
+### Changed
+
+- 发布工作流的 registry 回查改为 `scripts/verify-registry.mjs`：最多等 5 分钟、带时间戳绕开 CDN 缓存、查版本元数据（修掉 0.2.3 发布成功却显示红灯的假红）。
+- `docs/PUBLISHING.md` 同步为现状：0.2.3 起用 Trusted Publishing（OIDC）免 token 发布，`NPM_TOKEN` 只在发全新包时需要。
+
 ## [0.2.3] - 2026-12-29
 
 ### Docs

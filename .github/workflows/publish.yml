@@ -71,20 +71,8 @@ jobs:
 
       # 绿色必须等于"真的发出去了"：发布后回查 registry，查不到就判失败。
       # 上一次这里给过假绿（dry run / 旧提交），白等了一轮。
+      # 0.2.3 又给了一次假红：publish 成功了，但 registry 要几十秒才可见，旧回查等不到就报错。
+      # 现在交给 scripts/verify-registry.mjs：最多等 5 分钟，每次换时间戳绕开 CDN 缓存，查版本元数据。
       - name: Verify on registry
         if: ${{ !inputs.dry_run }}
-        run: |
-          name=$(node -p "require('./package.json').name")
-          version=$(node -p "require('./package.json').version")
-          echo "verifying $name@$version"
-          for i in $(seq 1 12); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "https://registry.npmjs.org/$name/-/$name-$version.tgz")
-            echo "attempt $i: HTTP $code"
-            if [ "$code" = "200" ]; then
-              echo "PUBLISHED $name@$version -> https://www.npmjs.com/package/$name"
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "::error::registry 上查不到 $name@$version，这次发布没有真正生效"
-          exit 1
+        run: node scripts/verify-registry.mjs
