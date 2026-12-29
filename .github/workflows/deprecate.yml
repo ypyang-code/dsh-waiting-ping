@@ -1,0 +1,28 @@
+# 把一个坏版本标记为 deprecated（不删除，已装的人不受影响，新装的人会看到警告）。
+# 需要仓库 secret NPM_TOKEN，且 token 带 "Read and write (publish and stage)" + bypass 2FA。
+name: deprecate
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '要弃用的版本号'
+        required: true
+        default: '0.2.1'
+      message:
+        description: '弃用理由（会显示在 npm 页面上）'
+        required: true
+        default: 'package.json 含 UTF-8 BOM，安装时校验失败；请使用 0.2.2 或更高版本'
+
+jobs:
+  deprecate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm deprecate "dsh-waiting-ping@${{ inputs.version }}" "${{ inputs.message }}"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: echo "已标记 dsh-waiting-ping@${{ inputs.version }} 为 deprecated"
