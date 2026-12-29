@@ -6,6 +6,8 @@
 
 ![设置卡片里的开关](https://img.shields.io/badge/platform-Windows-4C6FFF) ![dsh](https://img.shields.io/badge/dsh-%E2%89%A50.3.0--rc.5-4C6FFF)
 
+![DSH 需要你确认时，Windows 右下角弹出的原生横幅](docs/screenshot.png)
+
 ## 中文
 
 ### 它解决什么
