@@ -1,6 +1,6 @@
 {
   "name": "dsh-waiting-ping",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "description": "Desktop reminders for DeepSeek Harness on Windows: a native banner when it needs your approval, a question, or a finished turn.",
   "keywords": [
     "dsh-plugin",
@@ -35,6 +35,7 @@
     "scripts",
     "docs",
     "icon.svg",
+    "icon.png",
     "cordis.patch.yml",
     "README.md",
     "CHANGELOG.md",
