@@ -9,3 +9,4 @@ await import('../test/config.test.mjs');
 await import('../test/notify.test.mjs');
 await import('../test/plugin.test.mjs');
 await import('../test/focus.test.mjs');
+await import('../test/watch.test.mjs');

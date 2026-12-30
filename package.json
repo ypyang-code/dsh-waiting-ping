@@ -1,6 +1,6 @@
 {
   "name": "dsh-waiting-ping",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "Desktop reminders for DeepSeek Harness on Windows: a native banner when it needs your approval, a question, or a finished turn.",
   "keywords": [
     "dsh-plugin",
@@ -61,7 +61,7 @@
   },
   "scripts": {
     "check": "node scripts/check-layout.mjs",
-    "test": "node scripts/check-layout.mjs && node test/config.test.mjs && node test/notify.test.mjs && node test/plugin.test.mjs && node test/focus.test.mjs",
+    "test": "node scripts/check-layout.mjs && node test/config.test.mjs && node test/notify.test.mjs && node test/plugin.test.mjs && node test/focus.test.mjs && node test/watch.test.mjs",
     "test:linux": "node scripts/test-linux.mjs"
   }
 }

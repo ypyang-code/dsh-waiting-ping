@@ -9,16 +9,17 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLogger } from './lib/log.js';
-import { loadConfig, saveConfig } from './lib/config.js';
+import { configPath, loadConfig, saveConfig } from './lib/config.js';
 import { createAumidRegistry } from './lib/aumid.js';
 import { createFocusRegistry, LAUNCH } from './lib/focus.js';
 import { createNotifier } from './lib/notify.js';
+import { createCompletionLedger } from './lib/completions.js';
 import { installWatchers } from './lib/watch.js';
 import { registerRoutes } from './lib/routes.js';
 import { strings } from './lib/i18n.js';
 
 export const name = 'dsh-waiting-ping';
-export const version = '0.2.1';
+export const version = '0.3.0';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_DIR = path.join(HERE, 'scripts');
@@ -45,12 +46,21 @@ export function apply(ctx, entryConfig) {
     return state.config;
   };
 
+  /** 设置卡片「恢复默认」：用空补丁 + 空当前值回到 DEFAULTS 并写盘。 */
+  const resetConfig = () => {
+    state.config = saveConfig({}, {}, log);
+    log.setDebug(state.config.debug);
+    return state.config;
+  };
+
+  const completions = createCompletionLedger();
   let disposeWatchers = () => {};
   try {
     disposeWatchers = installWatchers({
       ctx,
       getConfig: () => state.config,
       text,
+      ledger: completions,
       notify: (notice) => {
         Promise.resolve(notifier.notify(notice)).catch((e) => log.warn(`发送提醒失败: ${e?.message ?? e}`));
       },
@@ -66,6 +76,7 @@ export function apply(ctx, entryConfig) {
       ok: aumid.state !== 'failed',
       version,
       platform: process.platform,
+      configPath: configPath(),
       aumid: { value: aumid.notifierAumid, state: aumid.state, detail: aumid.detail },
       focus: { launch: LAUNCH, state: focus.state, available: focus.available() },
       config,
@@ -82,6 +93,8 @@ export function apply(ctx, entryConfig) {
         {
           getConfig: () => state.config,
           patchConfig,
+          resetConfig,
+          completions,
           notifier,
           aumid,
           focus,

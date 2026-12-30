@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
       presence: '/waiting-ping/presence',
       health: '/waiting-ping/health',
       notify: '/waiting-ping/notify',
+      reset: '/waiting-ping/reset',
     };
     const PRESENCE_THROTTLE_MS = 10_000;
 
@@ -33,6 +34,20 @@ window.__ModuleLoader__.load({
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body && body.error ? body.error : `HTTP ${response.status}`);
       return body;
+    }
+
+    /** 设置卡片「复制诊断信息」和 window.__dshWaitingPing.diag() 共用。 */
+    async function buildDiagnostics() {
+      const health = await requestJson(PATH.health);
+      return {
+        version: health.version,
+        platform: health.platform,
+        aumid: health.aumid && health.aumid.state,
+        focus: health.focus ? { registered: Boolean(health.focus.available), state: health.focus.state } : null,
+        configPath: health.configPath,
+        stats: health.stats,
+        present: health.present,
+      };
     }
 
     const ROW = {
@@ -84,7 +99,9 @@ window.__ModuleLoader__.load({
       const [text, setText] = React.useState(null);
       const [aumidState, setAumidState] = React.useState('pending');
       const [error, setError] = React.useState('');
-      const [busy, setBusy] = React.useState(false);
+      const [busyAction, setBusyAction] = React.useState('');
+      const [version, setVersion] = React.useState('');
+      const [notice, setNotice] = React.useState('');
 
       React.useEffect(() => {
         let alive = true;
@@ -97,6 +114,7 @@ window.__ModuleLoader__.load({
             if (configBody && configBody.config) setConfig(configBody.config);
             if (health && health.text) setText(health.text);
             setAumidState((health && health.aumid && health.aumid.state) || 'pending');
+            if (health && typeof health.version === 'string') setVersion(health.version);
           })
           .catch((e) => alive && setError(String(e.message || e)));
         return () => {
@@ -114,10 +132,48 @@ window.__ModuleLoader__.load({
           .catch((e) => setError(String(e.message || e)));
       }, []);
 
+      const runTest = (action) => {
+        setBusyAction(action);
+        const payload = action === 'all' ? { all: true } : { kind: action };
+        // 多种类型由 Host 串行发送（连发会被 Windows 合并成一条）；单类只发一条。
+        requestJson(PATH.test, { method: 'POST', body: JSON.stringify(payload) })
+          .then(() => {
+            setError('');
+            setNotice('');
+          })
+          .catch((e) => setError(String(e.message || e)))
+          .finally(() => setBusyAction(''));
+      };
+
+      const resetAll = () => {
+        setBusyAction('reset');
+        requestJson(PATH.reset, { method: 'POST', body: '{}' })
+          .then((body) => {
+            if (body && body.config) setConfig(body.config);
+            setError('');
+          })
+          .catch((e) => setError(String(e.message || e)))
+          .finally(() => setBusyAction(''));
+      };
+
+      const copyDiag = () => {
+        buildDiagnostics()
+          .then((diag) => {
+            const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+            if (!clipboard || typeof clipboard.writeText !== 'function') throw new Error(text.copyFailed);
+            return clipboard.writeText(JSON.stringify(diag, null, 2)).then(() => {
+              setError('');
+              setNotice(text.copied);
+            });
+          })
+          .catch((e) => setError(String(e.message || e)));
+      };
+
       if (!config || !text) {
         return h('div', { style: { fontSize: '13px', padding: '4px 0', opacity: 0.7 } }, error || '…');
       }
 
+      const busy = busyAction !== '';
       const aumidHint =
         aumidState === 'ok' ? text.aumidOk : aumidState === 'failed' ? text.aumidFailed : text.aumidPending;
       const off = !config.enabled;
@@ -125,7 +181,12 @@ window.__ModuleLoader__.load({
       return h(
         'div',
         { style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
-        h('div', { style: { fontWeight: 600, fontSize: '13px' } }, text.title),
+        h(
+          'div',
+          { style: { fontWeight: 600, fontSize: '13px', display: 'flex', alignItems: 'baseline', gap: '6px' } },
+          text.title,
+          version ? h('span', { style: { fontSize: '11px', fontWeight: 400, opacity: 0.55 } }, `v${version}`) : null,
+        ),
         h('div', { style: { fontSize: '12px', opacity: 0.7, lineHeight: 1.5 } }, text.desc),
         h('div', { style: ROW }, h(Toggle, { label: text.enabled, checked: config.enabled, onChange: (v) => update({ enabled: v }) })),
         h('div', { style: ROW }, h(Toggle, { label: text.waiting, checked: config.waiting, disabled: off, onChange: (v) => update({ waiting: v }) })),
@@ -171,24 +232,18 @@ window.__ModuleLoader__.load({
         h(
           'div',
           { style: { ...ROW, justifyContent: 'flex-start', gap: '8px', flexWrap: 'wrap' } },
-          h(
-            'button',
-            {
-              type: 'button',
-              style: BUTTON,
-              disabled: busy,
-              onClick: () => {
-                setBusy(true);
-                // 三种类型由 Host 串行发送（连发会被 Windows 合并成一条）。
-                requestJson(PATH.test, { method: 'POST', body: JSON.stringify({ all: true }) })
-                  .then(() => setError(''))
-                  .catch((e) => setError(String(e.message || e)))
-                  .finally(() => setBusy(false));
-              },
-            },
-            busy ? text.testing : text.test,
-          ),
+          h('button', { type: 'button', style: BUTTON, disabled: busy, onClick: () => runTest('waiting') }, busyAction === 'waiting' ? text.testing : text.testWaiting),
+          h('button', { type: 'button', style: BUTTON, disabled: busy, onClick: () => runTest('done') }, busyAction === 'done' ? text.testing : text.testDone),
+          h('button', { type: 'button', style: BUTTON, disabled: busy, onClick: () => runTest('error') }, busyAction === 'error' ? text.testing : text.testError),
+          h('button', { type: 'button', style: BUTTON, disabled: busy, onClick: () => runTest('all') }, busyAction === 'all' ? text.testing : text.testAll),
           h('span', { style: { fontSize: '11px', opacity: 0.65 } }, aumidHint),
+        ),
+        h(
+          'div',
+          { style: { ...ROW, justifyContent: 'flex-start', gap: '8px', flexWrap: 'wrap' } },
+          h('button', { type: 'button', style: BUTTON, disabled: busy, onClick: resetAll }, busyAction === 'reset' ? text.resetting : text.reset),
+          h('button', { type: 'button', style: BUTTON, onClick: copyDiag }, text.copyDiag),
+          notice ? h('span', { style: { fontSize: '11px', opacity: 0.75 } }, notice) : null,
         ),
         error ? h('div', { style: { fontSize: '12px', color: '#e5534b' } }, `${text.saveFailed}: ${error}`) : null,
       );
@@ -237,6 +292,7 @@ window.__ModuleLoader__.load({
 
       // 2) "等你回答问题" 转发：每个 pendingInteraction 只转发一次。
       const relayed = new Map(); // key -> timestamp
+      const unreadSeen = new Map(); // sessionId -> 上次看到的 completionUnread（只用于找上升沿）
 
       const tick = () => {
         const status = ctx.uiSession && ctx.uiSession.sessionStatus;
@@ -265,6 +321,25 @@ window.__ModuleLoader__.load({
         for (const key of Array.from(relayed.keys())) {
           if (!seen.has(key)) relayed.delete(key);
         }
+
+        // 3) 漏报补报：只看 completionUnread 的上升沿（初始快照只记基线，不补弹）。
+        //    Host 用账本裁决：正常弹过的、你在看的、Goal 中间轮、子代理完成、被取消的轮次都会被拒。
+        eachEntry(snapshot, (entry, id) => {
+          const sessionId = String(id);
+          const unread = Boolean(entry && entry.completionUnread);
+          const before = unreadSeen.get(sessionId);
+          unreadSeen.set(sessionId, unread);
+          if (before !== false || unread !== true) return;
+          requestJson(PATH.notify, {
+            method: 'POST',
+            body: JSON.stringify({
+              kind: entry && entry.completionFailed ? 'error' : 'done',
+              compensate: true,
+              session: sessionId,
+              key: `unread:${sessionId}:${Date.now()}`,
+            }),
+          }).catch((e) => console.warn('[waiting-ping] 补报失败:', e));
+        });
       };
 
       // 状态表变化才推一次（订阅是唯一驱动，没有定时器）。
@@ -316,6 +391,7 @@ window.__ModuleLoader__.load({
           requestJson(PATH.test, { method: 'POST', body: JSON.stringify(kind ? { kind } : { all: true }) }),
         config: () => requestJson(PATH.config),
         health: () => requestJson(PATH.health),
+        diag: () => buildDiagnostics(),
       };
 
       return () => {

@@ -10,6 +10,7 @@ import { createAumidRegistry, AUMID } from '../lib/aumid.js';
 import { strings } from '../lib/i18n.js';
 import { isPresent, markPresent, resetPresence, PRESENCE_TTL_MS } from '../lib/presence.js';
 import { registerRoutes } from '../lib/routes.js';
+import { createCompletionLedger } from '../lib/completions.js';
 
 const quietLog = { debug() {}, info() {}, warn() {}, error() {}, setDebug() {} };
 
@@ -169,6 +170,7 @@ function makeRoutes(runtimePatch = {}) {
     log: quietLog,
     getConfig: () => normalizeConfig({}),
     patchConfig: (patch) => normalizeConfig(patch),
+    resetConfig: () => normalizeConfig({}),
     notifier: {
       notify: async (notice) => {
         sent.push(notice);
@@ -237,4 +239,59 @@ test('/health 带卡片文案，供 client 直接渲染', async () => {
   await handlers.get('/waiting-ping/health')({ method: 'GET', url: '/waiting-ping/health' }, res);
   assert.equal(res.state.body.text.title, strings('zh').card.title);
   assert.equal(typeof res.state.body.text.test, 'string');
+  assert.equal(typeof res.state.body.text.testWaiting, 'string');
+  assert.equal(typeof res.state.body.text.reset, 'string');
+});
+
+test('/reset 一键恢复默认配置', async () => {
+  let calls = 0;
+  const { handlers } = makeRoutes({
+    resetConfig: () => {
+      calls += 1;
+      return normalizeConfig({});
+    },
+  });
+  const res = fakeResponse();
+  await handlers.get('/waiting-ping/reset')(post('/waiting-ping/reset', {}), res);
+  assert.equal(res.state.status, 200);
+  assert.equal(res.state.body.ok, true);
+  assert.equal(calls, 1);
+  assert.deepEqual(res.state.body.config, { ...DEFAULTS });
+  const plainGet = fakeResponse();
+  await handlers.get('/waiting-ping/reset')({ method: 'GET', url: '/waiting-ping/reset' }, plainGet);
+  assert.equal(plainGet.state.status, 405);
+});
+
+test('/notify 补报要过账本：真漏报只弹一次，正常路径与并发都被拒', async () => {
+  const ledger = createCompletionLedger({ now: () => 1000 });
+  const { handlers, sent } = makeRoutes({ completions: ledger });
+  const first = fakeResponse();
+  await handlers.get('/waiting-ping/notify')(
+    post('/waiting-ping/notify', { kind: 'done', compensate: true, session: 'lost', key: 'unread:lost:1', title: 'hacked', body: 'hacked' }),
+    first,
+  );
+  assert.equal(first.state.status, 200);
+  assert.equal(first.state.body.ok, true);
+  assert.equal(first.state.body.compensated, true);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].title, strings('zh').done.title);
+  assert.equal(sent[0].body, strings('zh').done.body);
+  assert.ok(!JSON.stringify(sent[0]).includes('hacked'));
+
+  const again = fakeResponse();
+  await handlers.get('/waiting-ping/notify')(post('/waiting-ping/notify', { kind: 'done', compensate: true, session: 'lost' }), again);
+  assert.equal(again.state.body.skipped, 'already-handled', '同一窗口内第二个客户端被拒，绝不双弹');
+  assert.equal(sent.length, 1);
+
+  ledger.noteTurnEnd('normal', { reasonKind: 'completed', decision: 'present' });
+  const third = fakeResponse();
+  await handlers.get('/waiting-ping/notify')(post('/waiting-ping/notify', { kind: 'done', compensate: true, session: 'normal' }), third);
+  assert.equal(third.state.body.skipped, 'already-handled', 'Host 处理过的（哪怕是你正在看而跳过）不补报');
+  assert.equal(sent.length, 1);
+
+  const err = fakeResponse();
+  await handlers.get('/waiting-ping/notify')(post('/waiting-ping/notify', { kind: 'error', compensate: true, session: 'lost-err' }), err);
+  assert.equal(err.state.body.compensated, true);
+  assert.equal(sent[sent.length - 1].kind, 'error');
+  assert.equal(sent[sent.length - 1].title, strings('zh').error.title);
 });
